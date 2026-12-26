@@ -189,6 +189,29 @@ int main(int argc, char** argv) {
         fclose(f);
     }
     int saved_off = menu.off_minutes;
+    const std::string theme_file = FilePersistenceProvider::default_path(".sendspin.uhr");
+    if (FILE* f = fopen(theme_file.c_str(), "r")) {
+        if (fscanf(f, "%d", &menu.clock_theme) != 1) menu.clock_theme = 0;
+        fclose(f);
+    }
+    menu.clock_theme = std::clamp(menu.clock_theme, 0, radio::Menu::CLOCK_THEMES - 1);
+    int saved_theme = menu.clock_theme;
+    const std::string color_file = FilePersistenceProvider::default_path(".sendspin.farbe");
+    if (FILE* f = fopen(color_file.c_str(), "r")) {
+        int standard = 1, red = 240, green = 240, blue = 240;
+        if (fscanf(f, "%d %d %d %d", &standard, &red, &green, &blue) == 4) {
+            menu.clock_color_default = standard != 0;
+            menu.clock_rgb[0] = std::clamp(red, 0, 255);
+            menu.clock_rgb[1] = std::clamp(green, 0, 255);
+            menu.clock_rgb[2] = std::clamp(blue, 0, 255);
+        }
+        fclose(f);
+    }
+    const auto color_state = [&] {
+        return std::to_string(menu.clock_color_default ? 1 : 0) + " " + std::to_string(menu.clock_rgb[0]) + " " +
+               std::to_string(menu.clock_rgb[1]) + " " + std::to_string(menu.clock_rgb[2]);
+    };
+    std::string saved_color = color_state();
     int64_t last_active = now_ms();  // letzte Wiedergabe oder Bedienung
     bool dark = false;               // Display per Zeitablauf oder Home Assistant aus
     bool ha_off = false;             // von Home Assistant ausgeschaltet
@@ -203,6 +226,9 @@ int main(int argc, char** argv) {
 
     std::vector<uint16_t> base;
     radio::ha.load(url);
+    radio::button_filter.load();
+    radio::debug_log.load();
+    light.trace = radio::debug_log.light;
     radio::load_lang();
     radio::serve_display();
     int64_t next_frame = 0, next_connect = now_ms() + 10000, next_clock = 0;
@@ -218,12 +244,16 @@ int main(int argc, char** argv) {
         }
 
         keys.poll([&](int dev, int type, int code, int value) {
-            fprintf(stderr, "KEY dev=%d type=%d code=%d value=%d\n", dev, type, code, value);
+            if (radio::debug_log.keys)
+                fprintf(stderr, "KEY dev=%d type=%d code=%d value=%d\n", dev, type, code, value);
             last_active = now_ms();
             next_light = 0;  // sofort wieder hell
             const bool was_dark = dark;
             dark = ha_off = false;
-            if (was_dark && type == EV_KEY && code == KEY_POWER) return;  // nur aufwecken, nicht stumm
+            if (was_dark && type == EV_KEY && code == KEY_POWER) {
+                if (value == 1) radio::notify_ha(name, "power");
+                return;  // nur aufwecken, nicht stumm
+            }
             if (type == EV_REL) {
                 if (code == REL_WHEEL && menu.active()) {
                     menu.turn(value < 0 ? 1 : -1);
@@ -247,6 +277,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 if (code != REL_MISC) return;  // REL_MISC = Lautstaerkeknopf
+                radio::notify_ha(name, value > 0 ? "volume_down" : "volume_up");
                 const int v = std::clamp<int>(player.get_volume() + (value > 0 ? -2 : 2), 0, 100);
                 player.update_volume(uint8_t(v));
                 st.volume_until = now_ms() + 2000;
@@ -269,6 +300,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 if (code == KEY_HOME) {
+                    radio::notify_ha(name, "home");
                     if (menu.active()) menu.close();
                     else menu.open();
                     st.key_until = 0;
@@ -276,7 +308,9 @@ int main(int argc, char** argv) {
                     next_frame = 0;
                     return;
                 }
+                if (code == KEY_BACK) radio::notify_ha(name, "back");  // zusaetzlich, ohne bisherige Bedienung zu aendern
                 if (menu.active() && (code == KEY_RIGHT || code == KEY_LEFT)) {
+                    radio::notify_ha(name, code == KEY_RIGHT ? "wheel_press" : "back");
                     if (code == KEY_RIGHT) menu.press(now_ms());
                     else menu.back();
                     st.dirty = true;
@@ -284,6 +318,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 if (opt_until && (code == KEY_RIGHT || code == KEY_LEFT || code == KEY_HOME)) {
+                    radio::notify_ha(name, code == KEY_RIGHT ? "wheel_press" : code == KEY_HOME ? "home" : "back");
                     if (code != KEY_RIGHT) {
                         opt_until = 0;
                     } else {
@@ -307,6 +342,7 @@ int main(int argc, char** argv) {
                             show("Preset " + nr);
                             preset_until = 0;
                         } else {  // Overlay Zufall / Wiederholen
+                            radio::notify_ha(name, "wheel_press");
                             opt_until = now_ms() + 8000;
                             opt_sel = 0;
                             st.key_until = 0;
@@ -314,28 +350,46 @@ int main(int argc, char** argv) {
                             next_frame = 0;
                         }
                         break;
-                    case KEY_PLAY: send(SendspinControllerCommand::PLAY); break;
+                    case KEY_PLAY:
+                        radio::notify_ha(name, "play");
+                        send(SendspinControllerCommand::PLAY);
+                        break;
                     case KEY_PLAYPAUSE:  // Pause-Taste
+                        radio::notify_ha(name, "playpause");
                         send(st.playing ? SendspinControllerCommand::PAUSE : SendspinControllerCommand::PLAY);
                         break;
-                    case KEY_NEXTSONG: send(SendspinControllerCommand::NEXT); break;
-                    case KEY_PREVIOUSSONG: send(SendspinControllerCommand::PREVIOUS); break;
+                    case KEY_NEXTSONG:
+                        radio::notify_ha(name, "next");
+                        send(SendspinControllerCommand::NEXT);
+                        break;
+                    case KEY_PREVIOUSSONG:
+                        radio::notify_ha(name, "previous");
+                        send(SendspinControllerCommand::PREVIOUS);
+                        break;
                     case KEY_MUTE:
+                        radio::notify_ha(name, "mute");
                         player.update_muted(!player.get_muted());
                         show(radio::tr(player.get_muted() ? radio::T::MUTED_TOAST : radio::T::SOUND_ON));
                         break;
                     case KEY_POWER:  // Display aus und stumm, nochmal drueken weckt auf
+                        radio::notify_ha(name, "power");
                         st.off = !st.off;
                         player.update_muted(st.off);
                         st.dirty = true;
                         break;
                     case KEY_LEFT:
+                        radio::notify_ha(name, "back");
                         st.key_until = st.volume_until = 0;
                         st.dirty = true;
                         break;
+                    case KEY_BACK:  // bereits oben gemeldet; bisherige Anzeige wie bei unbekannten Tasten
+                        show(std::string(radio::tr(radio::T::KEY)) + " " + std::to_string(dev) + "/" + std::to_string(code));
+                        break;
                     case KEY_SLEEP: radio::notify_ha(name, "glocke"); show(radio::tr(radio::T::BELL)); break;
                     case KEY_KPPLUS: radio::notify_ha(name, "plus"); break;  // Gruppe rein/raus
-                    default: show(std::string(radio::tr(radio::T::KEY)) + " " + std::to_string(dev) + "/" + std::to_string(code));
+                    default:
+                        radio::notify_ha(name, "key_" + std::to_string(dev) + "_" + std::to_string(code));
+                        show(std::string(radio::tr(radio::T::KEY)) + " " + std::to_string(dev) + "/" + std::to_string(code));
                 }
             }
         });
@@ -366,6 +420,27 @@ int main(int argc, char** argv) {
 
         const int64_t t = now_ms();
         if (st.playing) last_active = t;
+        const int theme = radio::display_command.clock_theme.exchange(-1);
+        if (theme >= 0) {  // wie im Menue gewaehlt und dort persistent gespeichert
+            menu.clock_theme = theme;
+            st.dirty = true;
+            next_frame = 0;
+            next_report = 0;
+            reported.clear();
+        }
+        const int color = radio::display_command.clock_rgb.exchange(-1);
+        if (color != -1) {
+            if (color >= 0) {
+                menu.clock_rgb[0] = color >> 16 & 255;
+                menu.clock_rgb[1] = color >> 8 & 255;
+                menu.clock_rgb[2] = color & 255;
+            }
+            menu.clock_color_default = color == -2;
+            st.dirty = true;
+            next_frame = 0;
+            next_report = 0;
+            reported.clear();
+        }
         const int timeout = radio::display_command.timeout.exchange(-1);
         if (timeout >= 0) {  // wie im Menue gewaehlt; die Zeit beginnt neu
             menu.off_minutes = timeout;
@@ -399,7 +474,9 @@ int main(int argc, char** argv) {
             next_report = t + 2000;
             const std::string ip = radio::own_ip();
             const bool on = !(st.off || dark);
-            const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " + std::to_string(menu.off_minutes);
+            const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " +
+                                          std::to_string(menu.off_minutes) + " " + std::to_string(menu.clock_theme) +
+                                          " " + color_state();
             if (!ip.empty() && (now_state != reported || t >= next_repeat || !report_ok->load())) {
                 reported = now_state;
                 next_repeat = t + 300000;
@@ -407,6 +484,11 @@ int main(int argc, char** argv) {
                 radio::notify_ha(name, "status", ",\"ip\":\"" + ip + "\",\"display\":\"" + (on ? "on" : "off") +
                                                      "\",\"level\":" + std::to_string(level) +
                                                      ",\"timeout\":" + std::to_string(menu.off_minutes) +
+                                                     ",\"theme\":" + std::to_string(menu.clock_theme) +
+                                                     ",\"color_default\":" + (menu.clock_color_default ? "true" : "false") +
+                                                     ",\"color\":[" + std::to_string(menu.clock_rgb[0]) + "," +
+                                                     std::to_string(menu.clock_rgb[1]) + "," +
+                                                     std::to_string(menu.clock_rgb[2]) + "]" +
                                                      ",\"version\":\"" + fw_version + "\"",
                                   report_ok);
             }
@@ -440,6 +522,20 @@ int main(int argc, char** argv) {
                 fclose(f);
             }
         }
+        if (menu.clock_theme != saved_theme) {
+            saved_theme = menu.clock_theme;
+            if (FILE* f = fopen(theme_file.c_str(), "w")) {
+                fprintf(f, "%d\n", saved_theme);
+                fclose(f);
+            }
+        }
+        if (color_state() != saved_color) {
+            saved_color = color_state();
+            if (FILE* f = fopen(color_file.c_str(), "w")) {
+                fprintf(f, "%s\n", saved_color.c_str());
+                fclose(f);
+            }
+        }
         if (display && menu.active()) {
             if (st.dirty || t >= next_frame) {
                 st.dirty = false;
@@ -456,21 +552,43 @@ int main(int argc, char** argv) {
         }
         if (display && (st.dirty || t >= next_frame)) {
             next_frame = t + 1000;
-            char clock[8] = "";
+            char clock[8] = "", date[16] = "";
             const time_t now = time(nullptr);
-            strftime(clock, sizeof(clock), "%H:%M", localtime(&now));
+            const tm* lt = localtime(&now);
+            strftime(clock, sizeof(clock), "%H:%M", lt);
+            strftime(date, sizeof(date), "%d.%m.%Y", lt);
             static std::string last_clock;
-            if (last_clock != clock) st.dirty = true;
-            last_clock = clock;
+            const std::string stamp = std::string(clock) + date;  // auch Datumswechsel neu zeichnen
+            if (last_clock != stamp) st.dirty = true;
+            last_clock = stamp;
             const bool idle = !st.playing && st.track.title.empty();
             if (st.dirty) {  // Text und Cover nur bei Aenderung neu zeichnen (teuer ohne FPU)
                 st.dirty = false;
                 screen.fill(0, 0, radio::W, radio::H, radio::BG);
                 if (idle) {
-                    screen.text(clock, 0, 60, radio::W, 1, 88, true, radio::WHITE, true);
-                    screen.text(title, 0, 170, radio::W, 1, 22, false, radio::GREY, true);
-                    radio::draw_battery(screen, battery, 284, 10);
-                    radio::draw_link(screen, link, 214, 9);
+                    const uint16_t accent = menu.clock_accent();
+                    const uint16_t foreground = menu.clock_foreground();
+                    if (menu.clock_theme == 1) {  // Kompakt: Uhr mit Datum, dezenter Titel
+                        screen.text(clock, 0, 46, radio::W, 1, 66, true, foreground, true);
+                        screen.text(date, 0, 124, radio::W, 1, 24, false, accent, true);
+                        screen.text(title, 0, 170, radio::W, 1, 20, false, radio::GREY, true);
+                    } else if (menu.clock_theme == 2) {  // Fokus: sehr grosse Uhr, Rest dezent
+                        screen.text(clock, 0, 40, radio::W, 1, 104, true, foreground, true);
+                        screen.text(title, 0, 168, radio::W, 1, 18, false, radio::GREY, true);
+                        screen.text(date, 0, 196, radio::W, 1, 18, false,
+                                    menu.clock_color_default ? radio::DARK : accent, true);
+                    } else if (menu.clock_theme == 3) {  // Fat: groesstmoegliche Uhr ueber den ganzen Screen
+                        int size = radio::H;
+                        while (size > 1 && screen.text_width(clock, size, true) > radio::W) size--;
+                        screen.text_line(clock, radio::W / 2, (radio::H - size) / 2, size, true, foreground, true);
+                    } else {  // Klassisch: bisheriges Layout
+                        screen.text(clock, 0, 60, radio::W, 1, 88, true, foreground, true);
+                        screen.text(title, 0, 170, radio::W, 1, 22, false, radio::GREY, true);
+                    }
+                    if (menu.clock_theme != 3) {  // Fat laesst bewusst auch die Statusicons weg
+                        radio::draw_battery(screen, battery, 284, 10);
+                        radio::draw_link(screen, link, 214, 9);
+                    }
                 } else {
                     screen.text(title, 10, 6, player.get_muted() ? 78 : 145, 1, 18, false, radio::GREY);
                     screen.text(clock, 160, 6, 50, 1, 18, false, radio::GREY);
