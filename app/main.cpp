@@ -200,17 +200,36 @@ int main(int argc, char** argv) {
     auto report_ok = std::make_shared<std::atomic<bool>>(true);
     radio::Backlight light;
     int64_t next_light = 0;
+    // Backoff beim Reconnect: CONNECT_RETRY_MAX_MS liegt ueber dem Handshake-Timeout der
+    // Bibliothek (30s, siehe SendspinClient::connect_to()), damit ein noch laufender,
+    // moeglicherweise gleich erfolgreicher Verbindungsversuch nicht dauerhaft vorzeitig verworfen
+    // und ersetzt wird, statt zu Ende gefuehrt zu werden.
+    constexpr int64_t CONNECT_RETRY_MIN_MS = 2000, CONNECT_RETRY_MAX_MS = 35000;
+    int64_t connect_retry_ms = CONNECT_RETRY_MIN_MS;
+    int64_t power_down_at = 0;  // 0 = Power-Taste nicht gehalten
+    bool power_wake_press = false;  // Druck hat nur aus dunkel geweckt, kein kurzer Druck mit Stumm-Toggle
+    constexpr int64_t POWER_LONGPRESS_MS = 3000;
 
     std::vector<uint16_t> base;
     radio::ha.load(url);
     radio::load_lang();
     radio::serve_display();
+    // Die 10s Gnadenfrist gelten dem connect_to() oben: der soll zuerst in Ruhe durchlaufen.
     int64_t next_frame = 0, next_connect = now_ms() + 10000, next_clock = 0;
     while (running) {
         client.loop();
-        if (now_ms() >= next_connect) {  // Netz noch nicht da oder Server neu gestartet
-            next_connect = now_ms() + 10000;
-            if (!url.empty() && !client.is_connected()) client.connect_to(url);
+        if (client.is_connected()) {
+            connect_retry_ms = CONNECT_RETRY_MIN_MS;  // naechster Ausfall soll wieder schnell retriggern koennen
+        } else if (now_ms() >= next_connect) {  // Netz noch nicht da oder Server neu gestartet
+            next_connect = now_ms() + connect_retry_ms;
+            connect_retry_ms = std::min(connect_retry_ms * 2, CONNECT_RETRY_MAX_MS);
+            if (!url.empty()) client.connect_to(url);
+        }
+        if (power_down_at && now_ms() - power_down_at >= POWER_LONGPRESS_MS) {
+            power_down_at = 0;
+            menu.open_reboot_confirm();
+            st.dirty = true;
+            next_frame = 0;
         }
         if (now_ms() >= next_clock) {
             radio::sync_clock();
@@ -223,7 +242,22 @@ int main(int argc, char** argv) {
             next_light = 0;  // sofort wieder hell
             const bool was_dark = dark;
             dark = ha_off = false;
-            if (was_dark && type == EV_KEY && code == KEY_POWER) return;  // nur aufwecken, nicht stumm
+            if (type == EV_KEY && code == KEY_POWER) {
+                if (value == 1) {  // Timer fuer Longpress-Reboot starten, auch beim Aufwecken
+                    power_down_at = now_ms();
+                    power_wake_press = was_dark;
+                } else if (value == 0 && power_down_at) {  // Loslassen vor Ablauf des Longpress
+                    const bool was_long = now_ms() - power_down_at >= POWER_LONGPRESS_MS;
+                    const bool was_wake = power_wake_press;
+                    power_down_at = 0;
+                    if (!was_long && !was_wake) {  // kurzer Druck: Display aus/stumm umschalten
+                        st.off = !st.off;
+                        player.update_muted(st.off);
+                        st.dirty = true;
+                    }
+                }
+                return;  // kein weiterer Effekt (Switch unten behandelt nur andere Tasten)
+            }
             if (type == EV_REL) {
                 if (code == REL_WHEEL && menu.active()) {
                     menu.turn(value < 0 ? 1 : -1);
@@ -323,11 +357,6 @@ int main(int argc, char** argv) {
                     case KEY_MUTE:
                         player.update_muted(!player.get_muted());
                         show(radio::tr(player.get_muted() ? radio::T::MUTED_TOAST : radio::T::SOUND_ON));
-                        break;
-                    case KEY_POWER:  // Display aus und stumm, nochmal drueken weckt auf
-                        st.off = !st.off;
-                        player.update_muted(st.off);
-                        st.dirty = true;
                         break;
                     case KEY_LEFT:
                         st.key_until = st.volume_until = 0;

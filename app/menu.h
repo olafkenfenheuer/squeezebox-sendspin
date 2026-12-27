@@ -163,6 +163,8 @@ public:
     bool active() const { return page_ != Page::Off; }
     void open() { go(Page::Main); }
     void close() { page_ = Page::Off; }
+    // Fuer den Power-Button-Longpress: direkt die Reboot-Bestaetigung zeigen (sel_ 0 = Nein).
+    void open_reboot_confirm() { go(Page::Reboot); }
 
     void turn(int dir) {
         const int n = count();

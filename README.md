@@ -119,7 +119,7 @@ Running it again updates the installation.
 | Volume wheel | louder / quieter, press = mute |
 | Play, Pause | start and pause playback |
 | Rewind, Forward | previous / next track |
-| Power | mute and display off, press again to wake up |
+| Power | mute and display off, press again to wake up; hold 3s to reboot (with confirmation) |
 | Home | open / close the menu |
 | Large wheel | turn: choose a preset, press = start it; press without turning: shuffle / repeat; in the menu: select and confirm |
 | Arrow left | back; deletes a character during password entry |

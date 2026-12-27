@@ -112,7 +112,7 @@ Ein erneuter Aufruf aktualisiert die Installation.
 | Lautstärkerad | lauter / leiser, drücken = stumm |
 | Play, Pause | Wiedergabe starten, anhalten |
 | Spulen | voriger / nächster Titel |
-| Power | stumm und Display aus, erneut drücken zum Aufwecken |
+| Power | stumm und Display aus, erneut drücken zum Aufwecken; 3s halten für Neustart (mit Bestätigung) |
 | Haus | Menü öffnen / schließen |
 | Großes Rad | drehen: Preset wählen, drücken = starten; drücken ohne Drehen: Zufall / Wiederholen; im Menü: wählen und bestätigen |
 | Pfeil links | zurück; bei der Passworteingabe Zeichen löschen |
