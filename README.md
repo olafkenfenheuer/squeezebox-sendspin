@@ -178,6 +178,10 @@ Home Assistant accordingly.
 
 ## Troubleshooting
 * Log on the radio: `cat /var/log/sendspin.log` (empty after a reboot)
+* Timestamped event log that survives reboots: `cat /etc/sendspin-ereignisse.log`
+  (starts, crashes, connection losses with Wi-Fi state; entries are in German)
+* After 3 minutes without the server the player restarts itself (without a ping reply and without a
+  cable it re-associates Wi-Fi first), then again every 5 minutes.
 * **SSH refuses the connection:** the server is old. Connect manually like this:
 
       ssh -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 \

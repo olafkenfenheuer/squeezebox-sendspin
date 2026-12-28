@@ -178,6 +178,10 @@ anpassen und die Entitäten in Home Assistant entsprechend umbenennen.
 
 ## Fehlersuche
 * Protokoll auf dem Radio: `cat /var/log/sendspin.log` (nach Neustart leer)
+* Ereignisprotokoll mit Zeitstempeln, bleibt über Neustarts erhalten:
+  `cat /etc/sendspin-ereignisse.log` (Starts, Abstürze, Verbindungsabbrüche mit WLAN-Zustand)
+* Ist der Server 3 Minuten nicht verbunden, startet der Player neu (ohne Antwort auf ping und ohne
+  Kabel meldet er vorher das WLAN neu an), danach alle 5 Minuten erneut.
 * **SSH verweigert die Verbindung:** Der Server ist alt. Manuell so verbinden:
 
       ssh -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 \
