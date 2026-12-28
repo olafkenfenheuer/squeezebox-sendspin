@@ -63,6 +63,9 @@ since the old SSH server occasionally reports a false error after a transfer.
 - Keep `app/config.h` and `webhook-id.txt` out of git (already in `.gitignore`); never put a real
   webhook ID, IP or path into anything that ends up in `dist/` - `tools/release.sh` checks for this
   and fails the build if it finds one.
+- Releases: Actions -> "Release" -> Run workflow (`.github/workflows/release.yaml`, started by hand on
+  `main` with the version). It builds and attaches the archive, its checksum and `get.sh`, which the
+  README's quick start downloads.
 - Bump the version in a GitHub release tag (there is no `manifest.json`-style version file in this
   repo); `install.sh -V` writes it to `/etc/sendspin-version` on the radio, which
   `ha-squeezebox-sendspin`'s `update.py` reads to show "update available" in Home Assistant.
