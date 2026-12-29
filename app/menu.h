@@ -100,7 +100,13 @@ struct Link {
             return;
         }
         bars = 0;
-        if (ip_of("eth1") == "-") return;
+        // Adresse und Signalwert bleiben nach einem Abbruch stehen, nur "carrier" faellt weg
+        int joined = 0;
+        if (FILE* f = fopen("/sys/class/net/eth1/carrier", "r")) {
+            if (fscanf(f, "%d", &joined) != 1) joined = 0;
+            fclose(f);
+        }
+        if (joined != 1 || ip_of("eth1") == "-") return;
         if (FILE* f = fopen("/proc/net/wireless", "r")) {
             char line[200];
             while (fgets(line, sizeof(line), f)) {

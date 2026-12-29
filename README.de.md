@@ -180,8 +180,10 @@ anpassen und die Entitäten in Home Assistant entsprechend umbenennen.
 * Protokoll auf dem Radio: `cat /var/log/sendspin.log` (nach Neustart leer)
 * Ereignisprotokoll mit Zeitstempeln, bleibt über Neustarts erhalten:
   `cat /etc/sendspin-ereignisse.log` (Starts, Abstürze, Verbindungsabbrüche mit WLAN-Zustand)
-* Ist der Server 3 Minuten nicht verbunden, startet der Player neu (ohne Antwort auf ping und ohne
-  Kabel meldet er vorher das WLAN neu an), danach alle 5 Minuten erneut.
+* Ist der Server 3 Minuten nicht verbunden, startet der Player neu, danach alle 5 Minuten erneut.
+  Fehlt dabei das WLAN (und steckt kein Kabel), wird vorher der WLAN-Treiber neu geladen, denn er
+  hängt sich gelegentlich auf. Hilft das zweimal nicht, startet das Radio neu (höchstens einmal pro
+  Stunde und nur, wenn das WLAN seit dem Einschalten schon funktioniert hat).
 * **SSH verweigert die Verbindung:** Der Server ist alt. Manuell so verbinden:
 
       ssh -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 \

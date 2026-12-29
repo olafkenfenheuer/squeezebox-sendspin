@@ -180,8 +180,10 @@ Home Assistant accordingly.
 * Log on the radio: `cat /var/log/sendspin.log` (empty after a reboot)
 * Timestamped event log that survives reboots: `cat /etc/sendspin-ereignisse.log`
   (starts, crashes, connection losses with Wi-Fi state; entries are in German)
-* After 3 minutes without the server the player restarts itself (without a ping reply and without a
-  cable it re-associates Wi-Fi first), then again every 5 minutes.
+* After 3 minutes without the server the player restarts itself, then again every 5 minutes. If
+  Wi-Fi is down (and no cable is plugged in) it reloads the Wi-Fi driver first, because the driver
+  occasionally hangs. If that fails twice, the radio reboots (at most once an hour, and only if
+  Wi-Fi has worked since power-on).
 * **SSH refuses the connection:** the server is old. Connect manually like this:
 
       ssh -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 \
