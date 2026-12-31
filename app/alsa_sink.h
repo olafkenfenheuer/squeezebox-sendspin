@@ -2,6 +2,7 @@
 // Schreibt PCM, meldet die Abspielzeit fuer die Synchronisation und regelt die Lautstaerke.
 #pragma once
 #include "sendspin/player_role.h"
+#include "weiche.h"
 
 #include <fcntl.h>
 #include <sound/asound.h>
@@ -12,6 +13,7 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <functional>
@@ -42,6 +44,9 @@ public:
         buf_.resize(frames * 2);
         const auto* in = reinterpret_cast<const int16_t*>(pcm.data());
         for (size_t i = 0; i < frames * 2; i++) buf_[i] = static_cast<int16_t>((in[i] * gain) >> 15);
+        // Hoervergleich: solange die Datei existiert, die SENDSPIN_WEICHE_AUS nennt, bleibt die Weiche aus
+        static const char* const aus = getenv("SENDSPIN_WEICHE_AUS");
+        if (!aus || access(aus, F_OK) != 0) weiche_.process(buf_.data(), buf_.data(), frames);
         size_t done = 0;
         while (done < frames) {
             snd_xferi x{};
@@ -75,6 +80,7 @@ public:
     void set_muted(bool m) { muted_ = m; }
 
 private:
+    Weiche weiche_;
     static constexpr unsigned PERIOD = 256, PERIODS = 48;  // 256 ms: ueberbrueckt Aussetzer des langsamen Prozessors
 
     void close_dev() {

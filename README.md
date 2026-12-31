@@ -227,7 +227,7 @@ Pitfalls, in case you port something yourself:
 * `struct input_event` is 16 bytes here, not 24
 * The console screen blanker switches the display off when the program grabs the keys
 * The panel is mounted in portrait (240×320) and rotated in software
-* The audio crossover of the original software (`babydsp`) is not used
+* The tweeter is wired to the left channel and the woofer to the right. `app/weiche.h` mixes to mono, splits and limits like the original software (`babydsp`)
 
 ## License
 Apache 2.0. Uses [sendspin-cpp](https://github.com/Sendspin/sendspin-cpp) (Apache 2.0) and

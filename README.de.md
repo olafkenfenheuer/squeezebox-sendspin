@@ -229,7 +229,7 @@ Stolpersteine, falls jemand selbst portiert:
 * `struct input_event` ist hier 16 Byte lang, nicht 24
 * Der Konsolen-Bildschirmschoner schaltet das Display ab, wenn das Programm die Tasten greift
 * Das Display ist hochkant (240×320) verbaut und wird im Programm gedreht
-* Die Audio-Weiche der Originalsoftware (`babydsp`) wird nicht verwendet
+* Links hängt der Hochtöner, rechts der Tieftöner. `app/weiche.h` mischt zu Mono, trennt und begrenzt wie die Originalsoftware (`babydsp`)
 
 ## Lizenz
 Apache 2.0. Verwendet [sendspin-cpp](https://github.com/Sendspin/sendspin-cpp) (Apache 2.0) und

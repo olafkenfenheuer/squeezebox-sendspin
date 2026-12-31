@@ -13,6 +13,7 @@ radio over SSH instead of the manual `install.sh`/`get.sh` path below).
 - `app/main.cpp` - Sendspin client, button mapping, now-playing screen (531 lines)
 - `app/alsa_sink.h` - audio output via raw kernel ioctls (no ALSA on this kernel), reports playback
   time for Sendspin sync
+- `app/weiche.h` - speaker crossover (left = tweeter, right = woofer), bit-exact port of the stock `babydsp` filter chain
 - `app/ui.h` - framebuffer, fonts, cover art, input devices, brightness/backlight timeout
 - `app/menu.h` - `Menu`, Wi-Fi/battery/network indicators, screen-off-after-N-minutes setting
 - `app/ha.h` - `Ha` (fetches time and listens for Home-Assistant webhook commands: display
