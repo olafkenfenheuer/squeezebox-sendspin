@@ -22,10 +22,12 @@ inline const char* const LANG_FILE = "/etc/sendspin-sprache";
     X(LANGUAGE, "Sprache", "Language", "Langue", "Idioma", "Taal")                                                      \
     X(INFO, "Info", "Info", "Infos", "Información", "Info")                                                             \
     X(REBOOT, "Neustart", "Restart", "Redémarrer", "Reiniciar", "Herstarten")                                           \
+    X(POWER_OFF, "Ausschalten", "Power off", "Éteindre", "Apagar", "Uitschakelen")                                      \
     X(ORIGINAL, "Originaloberfläche", "Original interface", "Interface d'origine", "Interfaz original",                 \
       "Originele interface")                                                                                            \
     X(AUTOMATIC, "Automatisch", "Automatic", "Automatique", "Automático", "Automatisch")                                \
     X(REBOOT_Q, "Neu starten?", "Restart?", "Redémarrer ?", "¿Reiniciar?", "Herstarten?")                               \
+    X(POWER_OFF_Q, "Ausschalten?", "Power off?", "Éteindre ?", "¿Apagar?", "Uitschakelen?")                             \
     X(ORIGINAL_Q, "Original starten?", "Start original?", "Lancer l'original ?", "¿Iniciar original?",                  \
       "Origineel starten?")                                                                                             \
     X(NO, "Nein", "No", "Non", "No", "Nee")                                                                             \

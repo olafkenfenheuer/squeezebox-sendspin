@@ -1,5 +1,5 @@
 // Anzeige und Bedienung der Squeezebox Radio: Framebuffer (240x320 RGB565, um 90 Grad
-// gedreht eingebaut, sichtbar 320x240 quer) und die Eingabegeraete /dev/input/event0..2.
+// gedreht eingebaut, sichtbar 320x240 quer) und die Eingabegeraete /dev/input/event0..7.
 #pragma once
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STB_IMAGE_IMPLEMENTATION
@@ -84,6 +84,38 @@ public:
     void image(int x, int y, const std::vector<uint16_t>& img) {
         for (int j = 0; j < COVER; j++) std::memcpy(&px_[(y + j) * W + x], &img[j * COVER], COVER * 2);
     }
+    /// Eigenes Logo unter der Uhrzeit (tools/logo.py): "SLOG", Breite, Hoehe, RGB565. Fehlt die Datei, bleibt der Platz leer.
+    bool load_logo(const char* path) {
+        FILE* f = fopen(path, "rb");
+        if (!f) return false;
+        char magic[4];
+        uint16_t wh[2];
+        bool ok = fread(magic, 1, 4, f) == 4 && !std::memcmp(magic, "SLOG", 4) && fread(wh, 2, 2, f) == 2 &&
+                  wh[0] > 0 && wh[0] <= W && wh[1] > 0 && wh[1] <= 60;
+        if (ok) {
+            logo_.resize(size_t(wh[0]) * wh[1]);
+            ok = fread(logo_.data(), 2, logo_.size(), f) == logo_.size();
+        }
+        fclose(f);
+        logo_w_ = ok ? wh[0] : 0;
+        logo_h_ = ok ? wh[1] : 0;
+        return ok;
+    }
+    bool has_logo() const { return logo_w_ > 0; }
+    void logo(int y) {  // mittig
+        for (int j = 0; j < logo_h_ && y + j < H; j++)
+            std::memcpy(&px_[(y + j) * W + (W - logo_w_) / 2], &logo_[j * logo_w_], logo_w_ * 2);
+    }
+    /// Startbild (fertiger Framebuffer-Inhalt) direkt anzeigen
+    bool splash(const char* path) {
+        FILE* f = fopen(path, "rb");
+        if (!f) return false;
+        std::vector<uint16_t> img(W * H);
+        const bool ok = fread(img.data(), 2, img.size(), f) == img.size();
+        fclose(f);
+        if (ok) std::memcpy(fb_, img.data(), img.size() * 2);
+        return ok;
+    }
     /// Zeichnet UTF-8-Text mit Umbruch in hoechstens `lines` Zeilen, liefert das neue y.
     int text(const std::string& s, int x, int y, int maxw, int lines, int size, bool bold,
              uint16_t color, bool center = false) {
@@ -164,6 +196,8 @@ private:
     uint16_t* fb_{nullptr};
     std::vector<uint16_t> px_ = std::vector<uint16_t>(W * H, 0);
     Font regular_, bold_;
+    std::vector<uint16_t> logo_;
+    int logo_w_{0}, logo_h_{0};
 };
 
 /// Cover aus dem JPEG auf COVER x COVER verkleinern (laeuft im Artwork-Thread).
@@ -257,15 +291,16 @@ static_assert(sizeof(KernelEvent) == 16);
 class Keys {
 public:
     Keys() {
-        const char* dev[] = {"/dev/input/event0", "/dev/input/event1", "/dev/input/event2"};
-        for (int i = 0; i < 3; i++) {
-            fd_[i] = ::open(dev[i], O_RDONLY | O_NONBLOCK);
+        // Reihenfolge und Anzahl haengen vom Kernel ab (der neue meldet auch die Kopfhoererbuchse)
+        for (int i = 0; i < ANZAHL; i++) {
+            const char dev[] = {'/','d','e','v','/','i','n','p','u','t','/','e','v','e','n','t', char('0' + i), 0};
+            fd_[i] = ::open(dev, O_RDONLY | O_NONBLOCK);
             if (fd_[i] >= 0) ioctl(fd_[i], EVIOCGRAB, 1);
         }
     }
     template <typename F>
     void poll(F&& handle) {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < ANZAHL; i++) {
             KernelEvent e{};
             while (fd_[i] >= 0 && read(fd_[i], &e, sizeof(e)) == sizeof(e))
                 if (e.type == EV_KEY || e.type == EV_REL) handle(i, int(e.type), int(e.code), int(e.value));
@@ -273,7 +308,8 @@ public:
     }
 
 private:
-    int fd_[3];
+    static constexpr int ANZAHL = 8;
+    int fd_[ANZAHL];
 };
 
 }  // namespace radio

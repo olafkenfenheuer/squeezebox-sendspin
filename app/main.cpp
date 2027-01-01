@@ -169,6 +169,9 @@ int main(int argc, char** argv) {
     static radio::Screen screen;
     const bool display = screen.open();
     if (!display) fprintf(stderr, "Display nicht verfuegbar\n");
+    if (display) screen.load_logo("/etc/sendspin-logo");
+    // Startbild bleibt bis zur Verbindung mit dem Server stehen, hoechstens 8 s
+    const int64_t splash_until = display && screen.splash("/etc/sendspin-start.fb") ? now_ms() + 8000 : 0;
     radio::Keys keys;
     radio::Menu menu;
     int64_t opt_until = 0, preset_until = 0;  // Overlay Zufall/Wiederholen offen bis; Preset-Bestaetigung bis
@@ -424,11 +427,12 @@ int main(int argc, char** argv) {
             light.step(st.off || dark, ha_level ? ha_level : menu.brightness);
         }
         // Zustand und Adresse an Home Assistant melden: bei Aenderung und alle 5 Minuten
-        if (t >= next_report && !radio::ha.host.empty()) {
+        if (t >= next_report && battery.known && !radio::ha.host.empty()) {
             next_report = t + 2000;
             const std::string ip = radio::own_ip();
             const bool on = !(st.off || dark);
-            const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " + std::to_string(menu.off_minutes);
+            const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " + std::to_string(menu.off_minutes) +
+                                          " " + std::to_string(battery.percent) + (battery.charging ? "+" : "");
             if (!ip.empty() && (now_state != reported || t >= next_repeat || !report_ok->load())) {
                 reported = now_state;
                 next_repeat = t + 300000;
@@ -436,6 +440,8 @@ int main(int argc, char** argv) {
                 radio::notify_ha(name, "status", ",\"ip\":\"" + ip + "\",\"display\":\"" + (on ? "on" : "off") +
                                                      "\",\"level\":" + std::to_string(level) +
                                                      ",\"timeout\":" + std::to_string(menu.off_minutes) +
+                                                     ",\"battery\":" + std::to_string(battery.percent) +
+                                                     ",\"charging\":" + (battery.charging ? "true" : "false") +
                                                      ",\"version\":\"" + fw_version + "\"",
                                   report_ok);
             }
@@ -483,7 +489,8 @@ int main(int argc, char** argv) {
             st.key_until = 0;
             st.dirty = true;
         }
-        if (display && (st.dirty || t >= next_frame)) {
+        const bool splash = t < splash_until && !client.is_connected();
+        if (display && !splash && (st.dirty || t >= next_frame)) {
             next_frame = t + 1000;
             char clock[8] = "";
             const time_t now = time(nullptr);
@@ -496,8 +503,11 @@ int main(int argc, char** argv) {
                 st.dirty = false;
                 screen.fill(0, 0, radio::W, radio::H, radio::BG);
                 if (idle) {
-                    screen.text(clock, 0, 60, radio::W, 1, 88, true, radio::WHITE, true);
-                    screen.text(title, 0, 170, radio::W, 1, 22, false, radio::GREY, true);
+                    const int up = screen.has_logo() ? 16 : 0;  // Platz fuer das Logo unter dem Namen
+                    screen.text(clock, 0, 60 - up, radio::W, 1, 88, true, radio::WHITE, true);
+                    const bool twice = up && title == "Sendspin";  // steht schon im Logo
+                    if (!twice) screen.text(title, 0, 170 - 2 * up, radio::W, 1, 22, false, radio::GREY, true);
+                    screen.logo(twice ? 156 : 168);
                     radio::draw_battery(screen, battery, 284, 10);
                     radio::draw_link(screen, link, 214, 9);
                 } else {

@@ -2,6 +2,7 @@
 // Schreibt PCM, meldet die Abspielzeit fuer die Synchronisation und regelt die Lautstaerke.
 #pragma once
 #include "sendspin/player_role.h"
+#include "buchse.h"
 #include "weiche.h"
 
 #include <fcntl.h>
@@ -46,7 +47,9 @@ public:
         for (size_t i = 0; i < frames * 2; i++) buf_[i] = static_cast<int16_t>((in[i] * gain) >> 15);
         // Hoervergleich: solange die Datei existiert, die SENDSPIN_WEICHE_AUS nennt, bleibt die Weiche aus
         static const char* const aus = getenv("SENDSPIN_WEICHE_AUS");
-        if (!aus || access(aus, F_OK) != 0) weiche_.process(buf_.data(), buf_.data(), frames);
+        const bool kopf = buchse_.kopfhoerer();  // Kopfhoerer bekommen Stereo ohne Weiche
+        if (kopf != kopf_) { kopf_ = kopf; weiche_.reset(); }
+        if (!kopf && (!aus || access(aus, F_OK) != 0)) weiche_.process(buf_.data(), buf_.data(), frames);
         size_t done = 0;
         while (done < frames) {
             snd_xferi x{};
@@ -81,6 +84,8 @@ public:
 
 private:
     Weiche weiche_;
+    Buchse buchse_;
+    bool kopf_{false};
     static constexpr unsigned PERIOD = 256, PERIODS = 48;  // 256 ms: ueberbrueckt Aussetzer des langsamen Prozessors
 
     void close_dev() {

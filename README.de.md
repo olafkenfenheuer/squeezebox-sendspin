@@ -33,7 +33,10 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
   Symbole für Zufall und Wiederholen
 * Zufall und Wiederholen am Gerät umschaltbar (großes Rad drücken)
 * Helligkeit automatisch nach Lichtsensor oder fest
-* Menü: Netzwerkstatus, WLAN suchen und Passwort eingeben, Helligkeit, Neustart, Originaloberfläche
+* Kopfhörer: beim Einstecken schaltet der Lautsprecher ab
+* Auf Wunsch eigenes Logo als Startbild und unter der Uhrzeit (`tools/logo.py LOGO.png`, beide Dateien nach `/etc` kopieren; ein Logo liegt nicht bei)
+* Akkustand und Ladezustand werden an Home Assistant gemeldet
+* Menü: Netzwerkstatus, WLAN suchen und Passwort eingeben, Helligkeit, Neustart, Ausschalten, Originaloberfläche
 * Mit Home Assistant: eigene Presets 1–6 je Radio, Plus-Taste fügt das Radio einer Gruppe hinzu
 * Startet nach dem Einschalten selbst; stürzt das Programm wiederholt ab, kommt die Originaloberfläche
 
@@ -128,7 +131,7 @@ Radio weckt das Display auch dann, wenn HA es ausgeschaltet hat.
 **Sprachen:** Deutsch, Englisch, Französisch, Spanisch, Niederländisch.
 
 **Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Display aus (nie, 1, 5, 15, 60 Minuten ohne Wiedergabe; jede Taste weckt) · Sprache · Info ·
-Neustart · Originaloberfläche (bis zum nächsten Neustart).
+Neustart · Ausschalten (wieder an mit der Power-Taste) · Originaloberfläche (bis zum nächsten Neustart).
 
 **Symbole oben rechts:** Netzwerkstecker = Kabel, Balken = WLAN-Signal; Akku mit Ladestand
 (farbig = lädt, rot = fast leer). Ohne Akku wird nichts angezeigt.

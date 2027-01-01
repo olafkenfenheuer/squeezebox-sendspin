@@ -55,7 +55,7 @@ put() {  # source target mode
 }
 
 echo "Connecting to $IP (radio password, factory default: 1234) ..."
-r "grep -q 'Baby Board' /proc/cpuinfo" || { echo "No connection, or this is not a Squeezebox Radio." >&2; exit 1; }
+r "grep -q 'Baby Board' /proc/cpuinfo || grep -q 'Squeezebox Radio' /proc/device-tree/model" || { echo "No connection, or this is not a Squeezebox Radio." >&2; exit 1; }
 
 if [ $REMOVE -eq 1 ]; then
     r "rm -f /etc/init.d/rcS.local /etc/init.d/sendspin-radio.sh /usr/bin/sendspin-radio /etc/sendspin-* /etc/.sendspin*; sync" || true

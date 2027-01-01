@@ -1,4 +1,4 @@
-// Menue (Haus-Taste): Netzwerk, WLAN wählen, Helligkeit, Info, Neustart, Originaloberflaeche.
+// Menue (Haus-Taste): Netzwerk, WLAN wählen, Helligkeit, Info, Neustart, Ausschalten, Originaloberflaeche.
 // Grosses Rad = waehlen, druecken = bestaetigen, Pfeil links = zurueck.
 #pragma once
 #include "i18n.h"
@@ -57,6 +57,8 @@ inline std::string ip_of(const char* ifname) {
 struct Battery {
     int percent{-1};  // -1 = kein Akku
     bool charging{false}, on_ac{true};
+    bool known{false};  // schon einmal gelesen
+    int full{0};        // Ladung beim letzten Mal "voll": sonst springt die Anzeige beim Abziehen von 100 auf 92 %
     static int num(const char* name) {
         const std::string path = std::string("/sys/bus/i2c/devices/1-0010/") + name;
         int v = -1;
@@ -69,10 +71,18 @@ struct Battery {
     // charger_state wie in der Originaloberflaeche: 1 kein Akku, 2 voll, 3 Akkubetrieb, 35 fast leer, 8 laedt
     void read() {
         const int s = num("charger_state"), c = num("battery_charge"), cap = num("battery_capacity");
+        known = true;
         charging = s > 0 && (s & 8);
         on_ac = s != 3 && s != 35;
-        percent = (s == 1 || s < 0 || cap <= 0) ? -1 : std::clamp(c * 100 / cap, 0, 100);
-        if (s == 2) percent = 100;
+        if (s == 1 || s < 0 || cap <= 0) {
+            percent = -1;
+            full = 0;
+        } else if (s == 2) {
+            percent = 100;
+            if (c > cap / 2) full = c;
+        } else {
+            percent = std::clamp(c * 100 / (full ? full : cap), 0, 100);
+        }
     }
 };
 
@@ -206,6 +216,7 @@ public:
                     sel_ = lang;
                 } else if (sel_ == 5) go(Page::Info);
                 else if (sel_ == 6) go(Page::Reboot);
+                else if (sel_ == 7) go(Page::PowerOff);
                 else go(Page::Original);
                 break;
             case Page::Language:
@@ -223,6 +234,12 @@ public:
             case Page::Reboot:
                 if (sel_ == 1) run({"reboot"});
                 else go(Page::Main);
+                break;
+            case Page::PowerOff:  // Einschalten mit der Ein/Aus-Taste
+                if (sel_ == 1) {
+                    run({"sync"});
+                    run({"poweroff"});
+                } else go(Page::Main);
                 break;
             case Page::Original:
                 if (sel_ == 1) {  // rcS.local laesst genau einen Start aus
@@ -299,11 +316,12 @@ public:
         std::vector<std::string> rows, info;
         switch (page_) {
             case Page::Main: rows = {tr(T::NETWORK), tr(T::CHOOSE_WLAN), tr(T::BRIGHTNESS), tr(T::SCREEN_OFF), tr(T::LANGUAGE),
-                                     tr(T::INFO), tr(T::REBOOT), tr(T::ORIGINAL)}; break;
+                                     tr(T::INFO), tr(T::REBOOT), tr(T::POWER_OFF), tr(T::ORIGINAL)}; break;
             case Page::ScreenOff: title = tr(T::SCREEN_OFF); rows = {tr(T::NEVER), "1 min", "5 min", "15 min", "60 min"}; break;
             case Page::Language: title = tr(T::LANGUAGE); rows.assign(LANG_NAME, LANG_NAME + LANGS); break;
             case Page::Bright: title = tr(T::BRIGHTNESS); rows = {tr(T::AUTOMATIC), "25 %", "50 %", "75 %", "100 %"}; break;
             case Page::Reboot: title = tr(T::REBOOT_Q); rows = {tr(T::NO), tr(T::YES)}; break;
+            case Page::PowerOff: title = tr(T::POWER_OFF_Q); rows = {tr(T::NO), tr(T::YES)}; break;
             case Page::Original: title = tr(T::ORIGINAL_Q); rows = {tr(T::NO), tr(T::YES_UNTIL_REBOOT)}; break;
             case Page::Network: {
                 title = tr(T::NETWORK);
@@ -357,7 +375,7 @@ public:
     }
 
 private:
-    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, Original, Language, ScreenOff };
+    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, PowerOff, Original, Language, ScreenOff };
 
     static const std::string& chars() {
         static const std::string c =
@@ -372,11 +390,11 @@ private:
     }
     int count() const {
         switch (page_) {
-            case Page::Main: return 8;
+            case Page::Main: return 9;
             case Page::ScreenOff: return 5;
             case Page::Language: return LANGS;
             case Page::Bright: return 5;
-            case Page::Reboot: case Page::Original: return 2;
+            case Page::Reboot: case Page::PowerOff: case Page::Original: return 2;
             case Page::Networks: return int(nets_.size());
             case Page::Password: return int(chars().size()) + 2;
             default: return 0;

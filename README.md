@@ -40,7 +40,10 @@ the radio wakes the display even when HA switched it off.
   shuffle and repeat icons
 * Shuffle and repeat can be toggled on the device (press the large wheel)
 * Brightness follows the light sensor, or set to a fixed level
-* Menu: network status, Wi-Fi scan and password entry, brightness, reboot, original interface
+* Headphones: plugging them in switches the speaker off
+* Optional: your own logo as boot screen and below the clock (`tools/logo.py LOGO.png`, copy both files to `/etc`; no logo is included)
+* Battery level and charging state are reported to Home Assistant
+* Menu: network status, Wi-Fi scan and password entry, brightness, reboot, power off, original interface
 * With Home Assistant: own presets 1-6 per radio, the Plus button adds the radio to a group
 * Starts on power-up; if the program keeps crashing, the original interface comes back
 
@@ -128,7 +131,7 @@ Running it again updates the installation.
 | Bell | reported to Home Assistant |
 
 **Menu:** Network (Wi-Fi name, IP addresses, connection) · Choose Wi-Fi · Brightness · Screen off (never, 1, 5, 15, 60 minutes without playback; any key wakes it) · Language ·
-Info · Restart · Original interface (until the next reboot).
+Info · Restart · Power off (power key turns it on again) · Original interface (until the next reboot).
 
 **Icons top right:** network plug = cable, bars = Wi-Fi signal; battery with charge level
 (coloured = charging, red = almost empty). Without a battery nothing is shown.

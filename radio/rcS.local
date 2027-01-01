@@ -4,6 +4,10 @@
 # Menue "Originaloberflaeche": genau einmal aussetzen
 [ -f /etc/sendspin-einmal ] && rm -f /etc/sendspin-einmal && exit 0
 [ -x /usr/bin/sendspin-radio ] || exit 0
+# Eigenes Startbild (tools/logo.py), falls vorhanden
+[ -f /etc/sendspin-start.fb ] && { echo 0,0 > /sys/class/graphics/fb0/pan; cat /etc/sendspin-start.fb > /dev/fb0; } 2>/dev/null
+# Neuer Kernel (Projekt squeezebox-kernel), falls installiert: startet von hier aus und kehrt dann nicht zurueck
+[ -x /etc/neu-kernel/neu-kernel.sh ] && /etc/neu-kernel/neu-kernel.sh
 /etc/init.d/sendspin-radio.sh </dev/null >/dev/null 2>&1 &
 # "squeezeplay start" sieht so einen laufenden Prozess und startet die alte Oberflaeche nicht
 echo $! > /var/run/squeezeplay.pid
