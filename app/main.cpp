@@ -174,6 +174,7 @@ int main(int argc, char** argv) {
     const int64_t splash_until = display && screen.splash("/etc/sendspin-start.fb") ? now_ms() + 8000 : 0;
     radio::Keys keys;
     radio::Menu menu;
+    menu.version = fw_version;
     int64_t opt_until = 0, preset_until = 0;  // Overlay Zufall/Wiederholen offen bis; Preset-Bestaetigung bis
     int opt_sel = 0, shown_modes = -1;
     bool shown_muted = false;
@@ -442,7 +443,7 @@ int main(int argc, char** argv) {
                                                      ",\"timeout\":" + std::to_string(menu.off_minutes) +
                                                      ",\"battery\":" + std::to_string(battery.percent) +
                                                      ",\"charging\":" + (battery.charging ? "true" : "false") +
-                                                     ",\"version\":\"" + fw_version + "\"",
+                                                     ",\"version\":\"" + fw_version + "\",\"kernel\":\"" + radio::kernel() + "\"",
                                   report_ok);
             }
         }

@@ -7,7 +7,7 @@ Aus einer alten Squeezebox Radio wird ein [Sendspin](https://github.com/Sendspin
 spielt. Das Linux auf dem Gerät bleibt, nur die Logitech-Oberfläche wird durch ein eigenes, kleines
 C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 
-![Wiedergabe](docs/screen-wiedergabe.png) ![Menü](docs/screen-menue-v5.png)
+![Wiedergabe](docs/screen-wiedergabe.png) ![Menü](docs/screen-menue-v6.png)
 
 > Hobbyprojekt ohne Gewähr, nicht mit Logitech oder dem Sendspin-Projekt verbunden.
 > Getestet mit **zwei** Geräten (**Squeezebox-Firmware 7.7.3 r16676**, Linux 2.6.26). Benutzung auf eigenes Risiko.
@@ -15,10 +15,16 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 ## Inhalt
 * [Funktionen](#funktionen)
 * [Voraussetzungen](#voraussetzungen)
-* [Schnellstart mit fertigem Release](#schnellstart-mit-fertigem-release)
-* [1. Radio vorbereiten](#1-radio-vorbereiten)
-* [2. Programm bauen](#2-programm-bauen)
-* [3. Installieren](#3-installieren)
+* [Installation Schritt für Schritt](#installation-schritt-für-schritt)
+  * [1. Radio vorbereiten](#1-radio-vorbereiten)
+  * [2. Music Assistant vorbereiten](#2-music-assistant-vorbereiten)
+  * [Weg A: über Home Assistant](#weg-a-über-home-assistant)
+  * [Weg B: vom Linux-Rechner](#weg-b-vom-linux-rechner)
+  * [Prüfen, ob alles läuft](#prüfen-ob-alles-läuft)
+  * [Wenn es nicht klappt](#wenn-es-nicht-klappt)
+  * [Aktualisieren](#aktualisieren)
+  * [Selbst bauen](#selbst-bauen)
+  * [Optionen](#optionen-von-getsh-und-installsh)
 * [Bedienung](#bedienung)
 * [Music Assistant](#music-assistant)
 * [Home Assistant: Presets](#home-assistant-presets)
@@ -34,51 +40,135 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 * Zufall und Wiederholen am Gerät umschaltbar (großes Rad drücken)
 * Helligkeit automatisch nach Lichtsensor oder fest
 * Kopfhörer: beim Einstecken schaltet der Lautsprecher ab
-* Auf Wunsch eigenes Logo als Startbild und unter der Uhrzeit (`tools/logo.py LOGO.png`, beide Dateien nach `/etc` kopieren; ein Logo liegt nicht bei)
+* Auf Wunsch eigenes Logo als Startbild und unter der Uhrzeit (`tools/logo.py LOGO.png`, auf Wunsch mit einer Textzeile darüber; beide Dateien nach `/etc` kopieren; ein Logo liegt nicht bei)
 * Akkustand und Ladezustand werden an Home Assistant gemeldet
-* Menü: Netzwerkstatus, WLAN suchen und Passwort eingeben, Helligkeit, Neustart, Ausschalten, Originaloberfläche
+* Menü: Netzwerkstatus, WLAN suchen und Passwort eingeben, Helligkeit, Versionen, Neustart, Ausschalten, Originaloberfläche, Werksreset
 * Mit Home Assistant: eigene Presets 1–6 je Radio, Plus-Taste fügt das Radio einer Gruppe hinzu
 * Startet nach dem Einschalten selbst; stürzt das Programm wiederholt ab, kommt die Originaloberfläche
 
 ## Voraussetzungen
 * Logitech **Squeezebox Radio** oder **UE Smart Radio** (Modell X-R0001) mit **Squeezebox-Firmware 7.7.3**
   (andere 7.x-Stände sind ungetestet; die UE-Firmware 8.x geht nicht)
-* Linux-Rechner mit `git`, `python3`, `python3-venv`, `ssh`, `md5sum`
-  (Debian/Ubuntu: `sudo apt install git python3-venv openssh-client`)
-* Etwa 1 GB Platz und Internetzugang zum Bauen
 * Music Assistant mit aktiviertem Sendspin-Anbieter
-* Optional Home Assistant für die Presets
+* Für Weg A: Home Assistant mit [HACS](https://hacs.xyz/)
+* Für Weg B: Linux-Rechner mit `curl`, `ssh`, `md5sum` und `sha256sum`
+* Nur zum Selbstbauen: zusätzlich `git`, `python3`, `python3-venv`
+  (Debian/Ubuntu: `sudo apt install git python3-venv openssh-client`), etwa 1 GB Platz und Internetzugang
 
-## Schnellstart mit fertigem Release
-Ohne selbst zu bauen. Radio wie unter [1.](#1-radio-vorbereiten) vorbereiten, dann auf einem Linux-Rechner:
+## Installation Schritt für Schritt
+Es gibt zwei Wege. Beide installieren denselben Player und brauchen zuerst die Vorbereitung am Radio.
 
-    curl -fsSLO https://github.com/olafkenfenheuer/squeezebox-sendspin/releases/latest/download/get.sh
-    sh get.sh -m IP-VON-MUSIC-ASSISTANT IP-DES-RADIOS
+| Weg | Für wen |
+|---|---|
+| **[A: über Home Assistant](#weg-a-über-home-assistant)** (empfohlen) | Home Assistant mit HACS ist vorhanden. Presets, Display und Updates lassen sich danach dort bedienen |
+| **[B: vom Linux-Rechner](#weg-b-vom-linux-rechner)** | ohne Home Assistant, oder für eigene Builds |
 
-`get.sh` lädt das neueste Release, prüft die Prüfsumme und ruft `install.sh` auf; alle
-[Optionen](#3-installieren) gelten auch hier.
+Die Logitech-Oberfläche bleibt auf dem Radio und lässt sich jederzeit
+[wiederherstellen](#entfernen-und-notfälle).
 
-## 1. Radio vorbereiten
-1. **Squeezebox-Firmware:** Ein *UE Smart Radio* muss zuerst zurück auf die Squeezebox-Firmware,
-   siehe [Anleitung von Lyrion](https://lyrion.org/getting-started/migrate-from-uesr/).
-2. **Netzwerk:** WLAN in der Originaloberfläche einrichten (oder Netzwerkkabel einstecken).
-3. **SSH einschalten:** *Einstellungen → Erweitert → Remote Login*. Dort steht auch die IP-Adresse.
-4. Das Standardpasswort ist `1234`. Ändern lässt es sich mit `passwd` auf dem Radio.
+### 1. Radio vorbereiten
+1. **Strom anschließen:** Das Radio während der ganzen Installation am Netzteil lassen.
+2. **Firmware prüfen:** Nötig ist die Squeezebox-Firmware **7.7.3**. Ein *UE Smart Radio* muss zuerst zurück
+   auf die Squeezebox-Firmware, siehe [Anleitung von Lyrion](https://lyrion.org/getting-started/migrate-from-uesr/).
+3. **Mit dem Netzwerk verbinden:** In der Ersteinrichtung Sprache und WLAN wählen, oder ein Netzwerkkabel
+   einstecken. Radio, Music Assistant und der Rechner für die Installation müssen sich im Netz erreichen.
+4. **Einrichtung verlassen:** Danach sucht das Radio mysqueezebox.com und bleibt dort hängen, weil es den Dienst
+   nicht mehr gibt. Die Haus-Taste ist gesperrt. **Pfeil links (Zurück) mehrere Sekunden gedrückt halten**, bis
+   das Hauptmenü erscheint.
+5. **SSH einschalten:** *Einstellungen → Erweitert → Remote-Anmeldung → SSH aktivieren*.
+6. **IP-Adresse notieren:** Sie steht auf derselben Seite, ebenso das Passwort (ab Werk `1234`).
 
-## 2. Programm bauen
+Am besten im Router einstellen, dass das Radio immer dieselbe IP-Adresse bekommt. Kabel und WLAN benutzen
+dieselbe Hardware-Adresse. Liegen sie in verschiedenen Netzen, hat das Radio trotzdem zwei IP-Adressen.
+
+### 2. Music Assistant vorbereiten
+1. In Music Assistant unter *Einstellungen → Anbieter* prüfen, ob **Sendspin** aktiv ist.
+2. Die IP-Adresse des Rechners notieren, auf dem Music Assistant läuft. Das Radio verbindet sich dorthin über
+   Port **8927**, eine Firewall dazwischen muss ihn durchlassen.
+
+### Weg A: über Home Assistant
+1. **Integration laden:** In HACS das benutzerdefinierte Repository
+   `https://github.com/olafkenfenheuer/ha-squeezebox-sendspin` als Typ *Integration* hinzufügen und
+   **Squeezebox Sendspin Radio** herunterladen.
+2. **Home Assistant neu starten.**
+3. **Radio hinzufügen:** *Einstellungen → Geräte & Dienste → Integration hinzufügen → Squeezebox Sendspin Radio*.
+   Oft wird das Radio auch von selbst gefunden und dort angeboten.
+4. **Dialog ausfüllen:**
+
+   | Feld | Eintrag |
+   |---|---|
+   | IP-Adresse des Radios | aus Schritt 1 |
+   | Name | so heißt der Player in Music Assistant, zum Beispiel `Küchenradio`; je Radio ein eigener |
+   | Display-Überschrift | Text oben links im Display |
+   | Display-Sprache | später auch am Radio umstellbar |
+   | Music-Assistant-Rechner | IP-Adresse aus Schritt 2 |
+   | Music-Assistant-Port | unverändert lassen |
+   | Home-Assistant-Rechner | nur, wenn Home Assistant auf einem anderen Rechner läuft als Music Assistant |
+   | Neuen Linux-Kernel installieren | am besten eingeschaltet lassen; das Originalsystem bleibt erhalten |
+   | SSH-Passwort | leer lassen, wenn es noch `1234` ist |
+
+5. **Bestätigen und warten:** Der Player wird kopiert, danach startet das Radio neu. Nicht ausschalten.
+
+Weiter mit [Prüfen](#prüfen-ob-alles-läuft).
+
+### Weg B: vom Linux-Rechner
+1. **Programme installieren** (Debian/Ubuntu): `sudo apt install curl openssh-client`
+2. **Installationsskript laden:**
+
+       curl -fsSLO https://github.com/olafkenfenheuer/squeezebox-sendspin/releases/latest/download/get.sh
+
+3. **Starten**, dabei beide Adressen und den Namen anpassen:
+
+       sh get.sh -m 192.168.1.10 -n Küchenradio -l de 192.168.1.50
+
+   Hinter `-m` steht die IP von Music Assistant, ganz am Ende die IP des Radios. Alle weiteren
+   [Optionen](#optionen-von-getsh-und-installsh) stehen unten.
+4. **Anmelden:** Beim ersten Mal die Frage nach dem Schlüssel mit `yes` bestätigen, dann das Passwort des
+   Radios eingeben.
+5. **Warten**, bis `Done.` erscheint. Das Skript lädt das neueste Release, prüft die Prüfsumme, kopiert die
+   Dateien und startet das Radio neu. Bricht es vorher ab, einfach noch einmal starten.
+
+### Prüfen, ob alles läuft
+1. Nach ein bis zwei Minuten zeigt das Display die Uhr. Davor ist kurz noch das Logitech-Logo zu sehen, das ist normal.
+2. In Music Assistant erscheint das Radio unter seinem Namen. Dort ein Lied starten.
+3. Am Radio die **Haus-Taste** drücken: Unter *Info* stehen Netzwerk und Version.
+4. Sicherheitshalber das Werkspasswort ändern, denn es ist allgemein bekannt: per SSH anmelden und `passwd` eingeben.
+
+       ssh -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1 \
+           -o Ciphers=+aes128-cbc -o MACs=+hmac-sha1 root@IP-DES-RADIOS
+
+### Wenn es nicht klappt
+| Problem | Lösung |
+|---|---|
+| Keine Verbindung zum Radio | IP-Adresse prüfen und ob SSH noch aktiviert ist. Nach einem Wechsel zwischen Kabel und WLAN kann eine andere IP gelten |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | Kommt vor, wenn das Radio zurückgesetzt wurde oder die IP vorher ein anderes Gerät hatte: `ssh-keygen -R IP-DES-RADIOS`, dann erneut versuchen |
+| „Not a Squeezebox Radio“ | Die IP gehört zu einem anderen Gerät, oder die Anmeldung ist fehlgeschlagen |
+| Uhr erscheint, aber kein Player in Music Assistant | Sendspin-Anbieter aktiv? IP von Music Assistant richtig? Port 8927 frei? |
+| Es kommt wieder die Logitech-Oberfläche | Radio einmal neu starten, sonst die Installation wiederholen |
+
+Mehr dazu unter [Fehlersuche](#fehlersuche).
+
+### Aktualisieren
+* **Weg A:** In Home Assistant auf der Geräteseite des Radios beim Eintrag *Firmware* auf *Installieren* drücken.
+  Neue Versionen der Integration kommen über HACS und sollten zuerst installiert werden.
+* **Weg B:** `get.sh` neu laden und mit denselben Angaben noch einmal starten. Ohne `-n` heißt der Player
+  danach wieder `Radio`.
+
+Die Lautstärke und die Sprache bleiben dabei erhalten.
+
+### Selbst bauen
 Nur nötig, wenn man nicht das fertige Release nimmt.
 
     git clone https://github.com/olafkenfenheuer/squeezebox-sendspin
     cd squeezebox-sendspin
     ./setup.sh
+    ./install.sh -m IP-VON-MUSIC-ASSISTANT IP-DES-RADIOS
 
 `setup.sh` lädt sendspin-cpp und stb in festen Versionen, installiert [Zig](https://ziglang.org/) als
 Cross-Compiler in eine lokale Python-Umgebung (`.venv`) und baut `build/sendspin-radio` (statisch,
 ARMv5, etwa 1,5 MB). Am System wird nichts installiert.
 
-## 3. Installieren
-    ./install.sh -m IP-VON-MUSIC-ASSISTANT IP-DES-RADIOS
-
+### Optionen von get.sh und install.sh
 | Option | Bedeutung | Standard |
 |---|---|---|
 | `-m` | IP von Music Assistant (Pflicht) | |
@@ -130,8 +220,9 @@ Radio weckt das Display auch dann, wenn HA es ausgeschaltet hat.
 
 **Sprachen:** Deutsch, Englisch, Französisch, Spanisch, Niederländisch.
 
-**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Display aus (nie, 1, 5, 15, 60 Minuten ohne Wiedergabe; jede Taste weckt) · Sprache · Info ·
-Neustart · Ausschalten (wieder an mit der Power-Taste) · Originaloberfläche (bis zum nächsten Neustart).
+**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Display aus (nie, 1, 5, 15, 60 Minuten ohne Wiedergabe; jede Taste weckt) · Sprache · Info (Player- und Kernel-Version, Akku) ·
+Neustart · Ausschalten (wieder an mit der Power-Taste) · Originaloberfläche (bis zum nächsten Neustart) ·
+Werksreset (mit Rückfrage; löscht Player, WLAN und alle Einstellungen, es bleibt nur die Originaloberfläche).
 
 **Symbole oben rechts:** Netzwerkstecker = Kabel, Balken = WLAN-Signal; Akku mit Ladestand
 (farbig = lädt, rot = fast leer). Ohne Akku wird nichts angezeigt.
@@ -177,7 +268,10 @@ anpassen und die Entitäten in Home Assistant entsprechend umbenennen.
 * **Nur Autostart abschalten:** auf dem Radio `touch /etc/sendspin-aus`, dann `reboot`
 * **Einmal die Originaloberfläche:** Menü → Originaloberfläche
 * **Gar nichts geht mehr:** beim Einschalten **ADD (Plus)** gedrückt halten. Der Werksreset löscht
-  alle Änderungen, auch die SSH- und WLAN-Einstellung.
+  alle Änderungen, auch die SSH- und WLAN-Einstellung. Dasselbe macht Menü → Werksreset.
+* **Nach dem Werksreset** bleibt die Einrichtung von Logitech bei mysqueezebox.com hängen, den Dienst gibt es
+  nicht mehr. Die Haus-Taste ist dort gesperrt: **Pfeil links (Zurück) mehrere Sekunden gedrückt halten**, dann
+  erscheint das Hauptmenü. Dort *Einstellungen → Erweitert → Remote-Anmeldung → SSH aktivieren* wählen und neu installieren.
 
 ## Fehlersuche
 * Protokoll auf dem Radio: `cat /var/log/sendspin.log` (nach Neustart leer)

@@ -26,6 +26,13 @@ inline const char* const LANG_FILE = "/etc/sendspin-sprache";
     X(ORIGINAL, "Originaloberfläche", "Original interface", "Interface d'origine", "Interfaz original",                 \
       "Originele interface")                                                                                            \
     X(AUTOMATIC, "Automatisch", "Automatic", "Automatique", "Automático", "Automatisch")                                \
+    X(FACTORY, "Werksreset", "Factory reset", "Réinitialisation", "Restablecer", "Fabrieksreset")                       \
+    X(FACTORY_Q, "Alles löschen?", "Erase everything?", "Tout effacer ?", "¿Borrar todo?", "Alles wissen?")             \
+    X(FACTORY_HINT, "Löscht Sendspin, WLAN und alle Einstellungen.", "Erases Sendspin, Wi-Fi and all settings.", "Efface Sendspin, le Wi-Fi et tous les réglages.", "Borra Sendspin, el wifi y todos los ajustes.", "Wist Sendspin, wifi en alle instellingen.") \
+    X(FACTORY_SETUP, "Einrichtung danach verlassen: Pfeil links lange drücken.", "To leave the setup afterwards: hold the left arrow.", "Pour quitter ensuite la configuration : maintenir la flèche gauche.", "Para salir luego de la configuración: mantener la flecha izquierda.", "Installatie daarna verlaten: pijl links lang indrukken.") \
+    X(REBOOTING, "Startet neu ...", "Restarting ...", "Redémarrage ...", "Reiniciando ...", "Herstart ...")             \
+    X(SHUTTING_DOWN, "Schaltet aus ...", "Powering off ...", "Arrêt ...", "Apagando ...", "Schakelt uit ...")           \
+    X(REBOOT_WAIT, "Bitte warten, das dauert bis zu 2 Minuten.", "Please wait, this takes up to 2 minutes.", "Veuillez patienter, jusqu'à 2 minutes.", "Espere, tarda hasta 2 minutos.", "Even geduld, dit duurt tot 2 minuten.") \
     X(REBOOT_Q, "Neu starten?", "Restart?", "Redémarrer ?", "¿Reiniciar?", "Herstarten?")                               \
     X(POWER_OFF_Q, "Ausschalten?", "Power off?", "Éteindre ?", "¿Apagar?", "Uitschakelen?")                             \
     X(ORIGINAL_Q, "Original starten?", "Start original?", "Lancer l'original ?", "¿Iniciar original?",                  \

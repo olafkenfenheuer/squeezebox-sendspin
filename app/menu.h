@@ -1,4 +1,5 @@
-// Menue (Haus-Taste): Netzwerk, WLAN wählen, Helligkeit, Info, Neustart, Ausschalten, Originaloberflaeche.
+// Menue (Haus-Taste): Netzwerk, WLAN wählen, Helligkeit, Info, Neustart, Ausschalten, Originaloberflaeche,
+// Werksreset.
 // Grosses Rad = waehlen, druecken = bestaetigen, Pfeil links = zurueck.
 #pragma once
 #include "i18n.h"
@@ -8,6 +9,7 @@
 #include <net/if.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/utsname.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -52,6 +54,12 @@ inline std::string ip_of(const char* ifname) {
         out = inet_ntoa(reinterpret_cast<sockaddr_in*>(&r.ifr_addr)->sin_addr);
     close(s);
     return out;
+}
+
+inline std::string kernel() {
+    utsname u{};
+    uname(&u);
+    return u.release;
 }
 
 struct Battery {
@@ -173,14 +181,19 @@ inline void draw_modes(Screen& sc, bool shuffle, bool repeat, bool one, int x, i
 
 class Menu {
 public:
+    std::string version;  // Release-Tag des Players fuer die Info-Seite
     int brightness{0};  // 0 = automatisch, sonst Prozent
     int off_minutes{0};  // Display aus nach so vielen Minuten ohne Wiedergabe, 0 = nie
     static constexpr int OFF_MINUTES[5] = {0, 1, 5, 15, 60};
     bool active() const { return page_ != Page::Off; }
     void open() { go(Page::Main); }
-    void close() { page_ = Page::Off; }
+    void close() {
+        if (!busy()) page_ = Page::Off;
+    }
     // Fuer den Power-Button-Longpress: direkt die Reboot-Bestaetigung zeigen (sel_ 0 = Nein).
-    void open_reboot_confirm() { go(Page::Reboot); }
+    void open_reboot_confirm() {
+        if (!busy()) go(Page::Reboot);
+    }
 
     void turn(int dir) {
         const int n = count();
@@ -188,6 +201,7 @@ public:
     }
 
     void back() {
+        if (busy()) return;
         if (page_ == Page::Password) {
             if (!pass_.empty()) pass_.pop_back();
             else go(Page::Networks);
@@ -197,6 +211,7 @@ public:
     }
 
     void press(int64_t now) {
+        if (busy()) return;
         switch (page_) {
             case Page::Main:
                 if (sel_ == 0) go(Page::Network);
@@ -217,7 +232,8 @@ public:
                 } else if (sel_ == 5) go(Page::Info);
                 else if (sel_ == 6) go(Page::Reboot);
                 else if (sel_ == 7) go(Page::PowerOff);
-                else go(Page::Original);
+                else if (sel_ == 8) go(Page::Original);
+                else go(Page::Factory);
                 break;
             case Page::Language:
                 set_lang(sel_);
@@ -232,20 +248,22 @@ public:
                 go(Page::Main);
                 break;
             case Page::Reboot:
-                if (sel_ == 1) run({"reboot"});
+                if (sel_ == 1) leave("reboot", now);
                 else go(Page::Main);
                 break;
             case Page::PowerOff:  // Einschalten mit der Ein/Aus-Taste
-                if (sel_ == 1) {
-                    run({"sync"});
-                    run({"poweroff"});
-                } else go(Page::Main);
+                if (sel_ == 1) leave("poweroff", now);
+                else go(Page::Main);
                 break;
             case Page::Original:
                 if (sel_ == 1) {  // rcS.local laesst genau einen Start aus
                     if (FILE* f = fopen("/etc/sendspin-einmal", "w")) fclose(f);
-                    run({"reboot"});
+                    leave("reboot", now);
                 } else go(Page::Main);
+                break;
+            case Page::Factory:  // das Startskript von Logitech leert damit den beschreibbaren Bereich
+                if (sel_ == 1 && touch("/mnt/storage/.factoryreset")) leave("reboot", now);
+                else go(Page::Main);
                 break;
             case Page::Networks:
                 if (sel_ < int(nets_.size())) {
@@ -280,6 +298,17 @@ public:
     bool tick(int64_t now) {
         if (!wait_until_ || now < wait_until_) return false;
         wait_until_ = 0;
+        if (page_ == Page::Leaving) {
+            if (command_.empty()) {  // nach drei Minuten noch da: der Befehl hat nicht gewirkt
+                go(Page::Main);
+                return true;
+            }
+            run({"sync"});
+            run({command_});
+            command_.clear();
+            wait_until_ = now + 180000;
+            return false;
+        }
         if (page_ == Page::Networks) {
             nets_.clear();
             std::istringstream in(wpa({"scan_results"}));
@@ -316,13 +345,24 @@ public:
         std::vector<std::string> rows, info;
         switch (page_) {
             case Page::Main: rows = {tr(T::NETWORK), tr(T::CHOOSE_WLAN), tr(T::BRIGHTNESS), tr(T::SCREEN_OFF), tr(T::LANGUAGE),
-                                     tr(T::INFO), tr(T::REBOOT), tr(T::POWER_OFF), tr(T::ORIGINAL)}; break;
+                                     tr(T::INFO), tr(T::REBOOT), tr(T::POWER_OFF), tr(T::ORIGINAL), tr(T::FACTORY)}; break;
             case Page::ScreenOff: title = tr(T::SCREEN_OFF); rows = {tr(T::NEVER), "1 min", "5 min", "15 min", "60 min"}; break;
             case Page::Language: title = tr(T::LANGUAGE); rows.assign(LANG_NAME, LANG_NAME + LANGS); break;
             case Page::Bright: title = tr(T::BRIGHTNESS); rows = {tr(T::AUTOMATIC), "25 %", "50 %", "75 %", "100 %"}; break;
             case Page::Reboot: title = tr(T::REBOOT_Q); rows = {tr(T::NO), tr(T::YES)}; break;
             case Page::PowerOff: title = tr(T::POWER_OFF_Q); rows = {tr(T::NO), tr(T::YES)}; break;
             case Page::Original: title = tr(T::ORIGINAL_Q); rows = {tr(T::NO), tr(T::YES_UNTIL_REBOOT)}; break;
+            case Page::Leaving: {
+                const bool off = leaving_off_;
+                sc.text(tr(off ? T::SHUTTING_DOWN : T::REBOOTING), 0, 84, W, 1, 30, true, WHITE, true);
+                if (!off) sc.text(tr(T::REBOOT_WAIT), 10, 132, W - 20, 2, 21, false, GREY, true);
+                return;
+            }
+            case Page::Factory:
+                title = tr(T::FACTORY_Q);
+                info = {tr(T::FACTORY_HINT), tr(T::FACTORY_SETUP)};
+                rows = {tr(T::NO), tr(T::YES)};
+                break;
             case Page::Network: {
                 title = tr(T::NETWORK);
                 std::string ssid = "-";
@@ -336,7 +376,7 @@ public:
             }
             case Page::Info:
                 title = tr(T::INFO);
-                info = {"Name: " + name, "Sendspin-Radio 0.6",
+                info = {"Name: " + name, "Player " + version, "Kernel " + kernel(),
                         bat.percent < 0 ? std::string(tr(T::NO_BATTERY))
                                         : std::string(tr(T::BATTERY)) + " " + std::to_string(bat.percent) + " %" +
                                               (bat.charging ? std::string(", ") + tr(T::CHARGING)
@@ -352,13 +392,13 @@ public:
                 break;
             default: break;
         }
-        sc.text(title, 10, 4, 220, 1, 21, true, ACCENT);
+        sc.text(title, 10, 3, 205, 1, 24, true, ACCENT);
         int y = 36;
-        for (auto& s : info) y = sc.text(s, 10, y, W - 20, 2, 18, false, WHITE) + 8;
-        const int first = std::max(0, std::min(sel_ - 3, int(rows.size()) - 7));
-        for (int i = first; i < int(rows.size()) && i < first + 7; i++, y += 28) {
-            if (i == sel_) sc.fill(4, y - 2, W - 8, 27, DARK);
-            sc.text(rows[i], 12, y, W - 24, 1, 20, false, i == sel_ ? WHITE : GREY);
+        for (auto& s : info) y = sc.text(s, 10, y, W - 20, 2, 21, false, WHITE) + 6;
+        const int first = std::max(0, std::min(sel_ - 3, int(rows.size()) - 6));
+        for (int i = first; i < int(rows.size()) && i < first + 6; i++, y += 33) {
+            if (i == sel_) sc.fill(4, y - 2, W - 8, 32, DARK);
+            sc.text(rows[i], 12, y, W - 24, 1, 25, false, i == sel_ ? WHITE : GREY);
         }
         if (page_ == Page::Password) {
             const int n = int(chars().size());
@@ -375,7 +415,7 @@ public:
     }
 
 private:
-    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, PowerOff, Original, Language, ScreenOff };
+    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, PowerOff, Original, Factory, Leaving, Language, ScreenOff };
 
     static const std::string& chars() {
         static const std::string c =
@@ -390,15 +430,27 @@ private:
     }
     int count() const {
         switch (page_) {
-            case Page::Main: return 9;
+            case Page::Main: return 10;
             case Page::ScreenOff: return 5;
             case Page::Language: return LANGS;
             case Page::Bright: return 5;
-            case Page::Reboot: case Page::PowerOff: case Page::Original: return 2;
+            case Page::Reboot: case Page::PowerOff: case Page::Original: case Page::Factory: return 2;
             case Page::Networks: return int(nets_.size());
             case Page::Password: return int(chars().size()) + 2;
             default: return 0;
         }
+    }
+    bool busy() const { return page_ == Page::Leaving; }
+    // Erst den Hinweis zeichnen lassen, tick() fuehrt den Befehl kurz danach aus. Das Bild bleibt bis zum Neustart stehen.
+    void leave(const char* command, int64_t now) {
+        go(Page::Leaving);
+        command_ = command;
+        leaving_off_ = command_ == "poweroff";
+        wait_until_ = now + 700;
+    }
+    static bool touch(const char* path) {
+        FILE* f = fopen(path, "w");
+        return f && fclose(f) == 0;
     }
     static std::string known(const std::string& ssid) {
         std::istringstream in(wpa({"list_networks"}));
@@ -421,8 +473,8 @@ private:
     int sel_{0};
     int64_t wait_until_{0};
     std::vector<std::string> nets_;
-    std::string ssid_, pass_, status_, new_id_;
-    bool added_{false};
+    std::string ssid_, pass_, status_, new_id_, command_;
+    bool added_{false}, leaving_off_{false};
 };
 
 }  // namespace radio
