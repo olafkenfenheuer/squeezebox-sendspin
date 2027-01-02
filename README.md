@@ -19,7 +19,14 @@ the radio wakes the display even when HA switched it off.
 
 > Display languages: English, German, French, Spanish, Dutch.
 
+## The three projects
+
+* **squeezebox-sendspin** (this project): the player: music, display, buttons and menu
+* [ha-squeezebox-sendspin](https://github.com/olafkenfenheuer/ha-squeezebox-sendspin): the Home Assistant integration: installs player and kernel and controls the radio
+* [squeezebox-kernel](https://github.com/olafkenfenheuer/squeezebox-kernel): the new Linux kernel 6.18, optional
+
 ## Contents
+* [The three projects](#the-three-projects)
 * [Features](#features)
 * [Requirements](#requirements)
 * [Step-by-step installation](#step-by-step-installation)
@@ -76,10 +83,11 @@ The Logitech interface stays on the radio and can be [restored](#uninstall-and-r
 1. **Power:** keep the radio on its power supply during the whole installation.
 2. **Check the firmware:** Squeezebox firmware **7.7.3** is required. A *UE Smart Radio* has to be migrated back to
    the Squeezebox firmware first, see the [Lyrion guide](https://lyrion.org/getting-started/migrate-from-uesr/).
-3. **Connect to the network:** choose language and Wi-Fi in the initial setup, or plug in a network cable. The
-   radio, Music Assistant and the machine you install from must be able to reach each other.
-4. **Leave the setup:** the radio then looks for mysqueezebox.com and gets stuck, because that service no longer
-   exists. The Home key is disabled. **Hold the left arrow (Back) for several seconds** until the main menu appears.
+3. **Leave the initial setup:** only choose the language, then **hold the left arrow (Back) for several seconds** until
+   the main menu appears. The Home key is disabled during setup. If you follow the setup to the end, it gets stuck at
+   mysqueezebox.com, because that service no longer exists. Holding the left arrow helps there as well.
+4. **Connect to the network:** choose the network from the main menu, either Wi-Fi or cable. The radio, Music
+   Assistant and the machine you install from must be able to reach each other.
 5. **Enable SSH:** *Settings → Advanced → Remote Login → Enable SSH*.
 6. **Write down the IP address:** it is shown on the same page, as is the password (factory default `1234`).
 

@@ -12,7 +12,14 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 > Hobbyprojekt ohne Gewähr, nicht mit Logitech oder dem Sendspin-Projekt verbunden.
 > Getestet mit **zwei** Geräten (**Squeezebox-Firmware 7.7.3 r16676**, Linux 2.6.26). Benutzung auf eigenes Risiko.
 
+## Die drei Projekte
+
+* **squeezebox-sendspin** (dieses Projekt): der Player: Musik, Anzeige, Tasten und Menü
+* [ha-squeezebox-sendspin](https://github.com/olafkenfenheuer/ha-squeezebox-sendspin/blob/master/README.de.md): die Home-Assistant-Integration: installiert Player und Kernel und steuert das Radio
+* [squeezebox-kernel](https://github.com/olafkenfenheuer/squeezebox-kernel/blob/main/README.de.md): der neue Linux-Kernel 6.18, optional
+
 ## Inhalt
+* [Die drei Projekte](#die-drei-projekte)
 * [Funktionen](#funktionen)
 * [Voraussetzungen](#voraussetzungen)
 * [Installation Schritt für Schritt](#installation-schritt-für-schritt)
@@ -70,11 +77,12 @@ Die Logitech-Oberfläche bleibt auf dem Radio und lässt sich jederzeit
 1. **Strom anschließen:** Das Radio während der ganzen Installation am Netzteil lassen.
 2. **Firmware prüfen:** Nötig ist die Squeezebox-Firmware **7.7.3**. Ein *UE Smart Radio* muss zuerst zurück
    auf die Squeezebox-Firmware, siehe [Anleitung von Lyrion](https://lyrion.org/getting-started/migrate-from-uesr/).
-3. **Mit dem Netzwerk verbinden:** In der Ersteinrichtung Sprache und WLAN wählen, oder ein Netzwerkkabel
-   einstecken. Radio, Music Assistant und der Rechner für die Installation müssen sich im Netz erreichen.
-4. **Einrichtung verlassen:** Danach sucht das Radio mysqueezebox.com und bleibt dort hängen, weil es den Dienst
-   nicht mehr gibt. Die Haus-Taste ist gesperrt. **Pfeil links (Zurück) mehrere Sekunden gedrückt halten**, bis
-   das Hauptmenü erscheint.
+3. **Ersteinrichtung verlassen:** Nur die Sprache wählen, dann den **Pfeil links (Zurück) mehrere Sekunden gedrückt
+   halten**, bis das Hauptmenü erscheint. Die Haus-Taste ist in der Einrichtung gesperrt. Wer die Einrichtung bis zum
+   Ende durchgeht, bleibt bei mysqueezebox.com hängen, weil es den Dienst nicht mehr gibt. Auch dort hilft der lange
+   Druck auf den Pfeil links.
+4. **Mit dem Netzwerk verbinden:** Im Hauptmenü das Netzwerk auswählen, also WLAN oder Netzwerkkabel. Radio, Music
+   Assistant und der Rechner für die Installation müssen sich im Netz erreichen.
 5. **SSH einschalten:** *Einstellungen → Erweitert → Remote-Anmeldung → SSH aktivieren*.
 6. **IP-Adresse notieren:** Sie steht auf derselben Seite, ebenso das Passwort (ab Werk `1234`).
 
